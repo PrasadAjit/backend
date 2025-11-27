@@ -3,23 +3,30 @@ const dotenv = require('dotenv');
 
 dotenv.config();
 
+// Railway requires SSL + rejectUnauthorized:false
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'source_ai',
+  host: process.env.DB_HOST,
+  port: process.env.DB_PORT,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0
+  queueLimit: 0,
+  connectTimeout: 20000, // 20 seconds to avoid ETIMEDOUT
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
 
 // Initialize database tables
 async function initializeDatabase() {
   try {
-    // Test connection first
+    console.log("Connecting to database...");
+
     const connection = await pool.getConnection();
-    console.log('Database connection successful');
-    
+    console.log('✅ Database connection successful');
+
     // Create users table
     await connection.query(`
       CREATE TABLE IF NOT EXISTS users (
@@ -31,7 +38,7 @@ async function initializeDatabase() {
       )
     `);
 
-    // Create sessions table for tracking free messages
+    // Create sessions table
     await connection.query(`
       CREATE TABLE IF NOT EXISTS sessions (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -60,16 +67,16 @@ async function initializeDatabase() {
     `);
 
     connection.release();
-    console.log('Database tables initialized successfully');
+    console.log('✅ Database tables initialized successfully');
+
   } catch (error) {
-    console.error('Database initialization error:', error.message);
-    console.error('Please check your database credentials in server/.env');
-    console.error('Make sure MySQL is running and the database "source_ai" exists');
+    console.error('❌ Database initialization error:', error.message);
+    console.error('⚠️ Check your Railway DB credentials in server/.env');
+    console.error('⚠️ Ensure Railway Public Networking is ENABLED');
   }
 }
 
 module.exports = {
   pool,
-  initializeDatabase
+  initializeDatabase,
 };
-
